@@ -1,4 +1,6 @@
 name: CI
+# Runners: the self-hosted `build` Mac (Apple Silicon) by default; set the repository variable
+# USE_HOSTED_RUNNERS=true to go back to GitHub-hosted runners.
 
 on:
   push:
@@ -10,7 +12,9 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # GitHub-hosted when USE_HOSTED_RUNNERS is "true"; otherwise the self-hosted `build` Mac, where fork PRs must not run.
+    if: vars.USE_HOSTED_RUNNERS == 'true' || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -20,9 +24,23 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Python ${{ matrix.python-version }}
+        if: vars.USE_HOSTED_RUNNERS == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+      # setup-python cannot install into a self-hosted Mac's tool cache: an isolated uv venv instead.
+      - uses: astral-sh/setup-uv@v6
+        if: vars.USE_HOSTED_RUNNERS != 'true'
+        with:
+          enable-cache: false
+      - name: Python venv (self-hosted)
+        if: vars.USE_HOSTED_RUNNERS != 'true'
+        env:
+          PY: ${{ matrix.python-version }}
+        run: |
+          uv venv --seed --python "$PY" "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
       # The CLI is stdlib-only — no install step, nothing to pip.
       - name: Byte-compile the CLI
         run: python -m py_compile image-use chatgpt-imagegen
