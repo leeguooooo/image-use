@@ -1,3 +1,4 @@
+# Forks (repository owner other than leeguooooo) always run on GitHub-hosted runners: the build Mac is not theirs.
 name: CI
 # Runners: the self-hosted `build` Mac (Apple Silicon) by default; set the repository variable
 # USE_HOSTED_RUNNERS=true to go back to GitHub-hosted runners.
@@ -13,8 +14,8 @@ permissions:
 jobs:
   test:
     # GitHub-hosted when USE_HOSTED_RUNNERS is "true"; otherwise the self-hosted `build` Mac, where fork PRs must not run.
-    if: vars.USE_HOSTED_RUNNERS == 'true' || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
+    if: (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') && 'ubuntu-latest' || fromJSON('["self-hosted","build"]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -24,17 +25,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Python ${{ matrix.python-version }}
-        if: vars.USE_HOSTED_RUNNERS == 'true'
+        if: (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo')
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       # setup-python cannot install into a self-hosted Mac's tool cache: an isolated uv venv instead.
       - uses: astral-sh/setup-uv@v6
-        if: vars.USE_HOSTED_RUNNERS != 'true'
+        if: (vars.USE_HOSTED_RUNNERS != 'true' && github.repository_owner == 'leeguooooo')
         with:
           enable-cache: false
       - name: Python venv (self-hosted)
-        if: vars.USE_HOSTED_RUNNERS != 'true'
+        if: (vars.USE_HOSTED_RUNNERS != 'true' && github.repository_owner == 'leeguooooo')
         env:
           PY: ${{ matrix.python-version }}
         run: |
