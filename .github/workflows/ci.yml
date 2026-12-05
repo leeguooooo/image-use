@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       # setup-python cannot install into a self-hosted Mac's tool cache: an isolated uv venv instead.
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         if: (vars.USE_HOSTED_RUNNERS != 'true' && github.repository_owner == 'leeguooooo')
         with:
           enable-cache: false
