@@ -3278,6 +3278,49 @@ class GeminiImageToolLabels(unittest.TestCase):
     def test_english_label_is_covered(self):
         self.assertIn("Create image", cig.GEMINI_IMAGE_TOOL_LABELS)
 
+    def test_menuitemcheckbox_items_are_searched(self):
+        # #79: "Create image" is a <gem-menu-item role="menuitemcheckbox">.
+        self.assertIn("[role=menuitemcheckbox]",
+                      cig.GEMINI_IMAGE_TOOL_ITEM_SELECTOR)
+
+
+class GeminiUploadMenuSelectors(unittest.TestCase):
+    """The upload/tools menu button must be addressed unambiguously."""
+
+    def test_exact_english_label_precedes_substring_match(self):
+        # #79: 'aria-label*="Upload"' also matches a hidden "Upload files"
+        # button, so chrome-use reports selector_ambiguous and never clicks.
+        sels = list(cig.GEMINI_UPLOAD_MENU_SELECTORS)
+        exact = 'button[aria-label="Upload & tools"]'
+        self.assertIn(exact, sels)
+        self.assertLess(sels.index(exact),
+                        sels.index('button[aria-label*="Upload" i]'))
+
+    def test_enable_image_tool_clicks_exact_selector_first(self):
+        clicked, evals = [], []
+
+        def fake_ab(ab, *args, **kw):
+            clicked.append(args[1])
+            if args[1] != 'button[aria-label="Upload & tools"]':
+                # English UI: the Chinese label isn't there.
+                raise cig.GatewayError("element not found")
+
+        def fake_eval(ab, js, **kw):
+            evals.append(js)
+            return True
+
+        with unittest.mock.patch.object(cig, "_ab", fake_ab), \
+             unittest.mock.patch.object(cig, "_ab_eval", fake_eval), \
+             unittest.mock.patch.object(cig.time, "sleep"):
+            ok = cig._gemini_enable_image_tool(
+                "chrome-use", "s", lambda: 60.0, lambda m: None)
+        self.assertTrue(ok)
+        # Stops at the exact label; never reaches the ambiguous substring.
+        self.assertEqual(clicked[-1], 'button[aria-label="Upload & tools"]')
+        self.assertNotIn('button[aria-label*="Upload" i]', clicked)
+        self.assertIn("menuitemcheckbox", evals[0])
+        self.assertIn("aria-checked", evals[0])
+
 
 class GeminiImageSrcMatching(unittest.TestCase):
     """The result regex has to reject Google's own avatars.

@@ -316,6 +316,9 @@ GEMINI_COMPOSER_SELECTORS = (
 # this first. The UI is localised, hence the per-language candidates.
 GEMINI_UPLOAD_MENU_SELECTORS = (
     'button[aria-label="上传和工具"]',
+    # Exact label first: the substring match below also hits a hidden "Upload
+    # files" button, and chrome-use refuses an ambiguous selector (#79).
+    'button[aria-label="Upload & tools"]',
     'button[aria-label*="Upload" i]',
     'button[aria-label*="ファイル"]',
 )
@@ -328,6 +331,11 @@ GEMINI_UPLOAD_SELECTORS = ("input[type=file]",)
 # the prompt is answered by whatever chat model is selected (seen: Flash-Lite).
 GEMINI_IMAGE_TOOL_LABELS = ("制作图片", "Create image", "Create images",
                             "画像を作成")
+# Elements searched for those labels. "Create image" is now a
+# <gem-menu-item role="menuitemcheckbox">, which `button, [role=menuitem]`
+# missed (#79).
+GEMINI_IMAGE_TOOL_ITEM_SELECTOR = (
+    "button, [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]")
 # Antigravity CLI. Headless runs need permission pre-approval; without it the
 # run dies with "a tool required the command permission that headless mode
 # cannot prompt for".
@@ -3412,12 +3420,14 @@ def _gemini_enable_image_tool(ab, session, remaining, emit) -> bool:
     # class names are not contractual, so text is the most durable handle.
     js = r"""(() => {
       const want = %s;
-      const b = [...document.querySelectorAll('button, [role=menuitem]')]
+      const b = [...document.querySelectorAll(%s)]
         .find(e => want.includes((e.innerText || '').trim()));
       if (!b) return JSON.stringify(false);
-      b.click();
+      // A checkbox item that is already on would be switched OFF by a click.
+      if (b.getAttribute('aria-checked') !== 'true') b.click();
       return JSON.stringify(true);
-    })()""" % json.dumps(list(GEMINI_IMAGE_TOOL_LABELS))
+    })()""" % (json.dumps(list(GEMINI_IMAGE_TOOL_LABELS)),
+               json.dumps(GEMINI_IMAGE_TOOL_ITEM_SELECTOR))
     try:
         if _ab_eval(ab, js, session=session, timeout=min(20.0, remaining())):
             time.sleep(1.5)
