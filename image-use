@@ -3423,8 +3423,14 @@ def _gemini_enable_image_tool(ab, session, remaining, emit) -> bool:
       const b = [...document.querySelectorAll(%s)]
         .find(e => want.includes((e.innerText || '').trim()));
       if (!b) return JSON.stringify(false);
-      // A checkbox item that is already on would be switched OFF by a click.
-      if (b.getAttribute('aria-checked') !== 'true') b.click();
+      // A checkbox item that is already on would be switched OFF by a click;
+      // leave it on and just close the menu so it doesn't cover the composer.
+      if (b.getAttribute('aria-checked') === 'true') {
+        (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(
+          'keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}));
+      } else {
+        b.click();
+      }
       return JSON.stringify(true);
     })()""" % (json.dumps(list(GEMINI_IMAGE_TOOL_LABELS)),
                json.dumps(GEMINI_IMAGE_TOOL_ITEM_SELECTOR))
@@ -6365,6 +6371,11 @@ def _doctor_command(argv: list[str]) -> int:
         if profiles:
             shown = ", ".join(profiles[:4]) + ("…" if len(profiles) > 4 else "")
             line("ok", "profiles", f"{len(profiles)} logged-in: {shown}")
+        elif relay:
+            # Not a failure: runs go through the connected relay. Detection
+            # also comes up empty when macOS blocks reading the profiles (#79).
+            line("warn", "profiles",
+                 "none detected on disk — runs will use the connected relay")
         else:
             line("fail", "profiles", "none detected — sign in to chatgpt.com")
 
@@ -6381,6 +6392,10 @@ def _doctor_command(argv: list[str]) -> int:
         line("warn", "gemini",
              f"{len(g_profiles)} Google profile(s), but none pinned — set "
              "IMAGE_USE_GEMINI_PROFILE")
+    elif relay:
+        line("warn", "gemini",
+             "no Google profile detected on disk — if your open Chrome is "
+             "signed in to Gemini, use --gemini-profile relay")
     else:
         line("fail", "gemini", "no Google-signed-in Chrome profile detected")
     agy = _find_agy()

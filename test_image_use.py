@@ -1084,6 +1084,42 @@ class DoctorDecisions(unittest.TestCase):
         self.assertEqual(cig._auto_backend_pick(False, False), "neither")
 
 
+class DoctorRelayWithoutProfiles(unittest.TestCase):
+    """A connected relay with no profiles found on disk (e.g. macOS blocked
+    reading them) is usable, so doctor must not report it as a failure (#79)."""
+
+    def _doctor(self, relay):
+        out = io.StringIO()
+        with unittest.mock.patch.dict(os.environ, {
+                 k: v for k, v in os.environ.items()
+                 if not k.startswith(("IMAGE_USE_", "CHATGPT_IMAGEGEN_"))},
+                 clear=True), \
+             unittest.mock.patch.object(cig, "_fetch_latest_info", return_value=(None, {})), \
+             unittest.mock.patch.object(cig, "_codex_token_present", return_value=True), \
+             unittest.mock.patch.object(cig, "_find_agent_browser", return_value="/x/chrome-use"), \
+             unittest.mock.patch.object(cig, "_chrome_use_version", return_value=cig.AB_MIN_VERSION), \
+             unittest.mock.patch.object(cig, "_relay_connected", return_value=relay), \
+             unittest.mock.patch.object(cig, "_detect_logged_in_profiles", return_value=[]), \
+             unittest.mock.patch.object(cig, "_detect_google_profiles", return_value=[]), \
+             unittest.mock.patch.object(cig, "_find_agy", return_value=None), \
+             unittest.mock.patch.object(cig.shutil, "which", return_value=None), \
+             redirect_stdout(out):
+            cig._doctor_command([])
+        return out.getvalue()
+
+    def test_relay_downgrades_profile_lines_to_warnings(self):
+        out = self._doctor(relay=True)
+        self.assertIn("runs will use the connected relay", out)
+        self.assertIn("--gemini-profile relay", out)
+        self.assertNotIn("sign in to chatgpt.com", out)
+        self.assertNotIn("no Google-signed-in Chrome profile detected", out)
+
+    def test_without_relay_they_still_fail(self):
+        out = self._doctor(relay=False)
+        self.assertIn("none detected — sign in to chatgpt.com", out)
+        self.assertIn("no Google-signed-in Chrome profile detected", out)
+
+
 class DoctorBackendOverride(unittest.TestCase):
     """doctor must name a backend pinned by IMAGE_USE_BACKEND / the legacy
     CHATGPT_IMAGEGEN_BACKEND instead of only saying what auto would do (#66)."""
