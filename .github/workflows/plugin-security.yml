@@ -17,7 +17,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: hashgraph-online/ai-plugin-scanner-action@5dcda50129c310b1c3c6865e57c1904e45d5cd14 # v1.2.823; scanner 3.61.0
+      - name: Isolate scanner packages on shared runners
+        shell: bash
+        run: |
+          target=$(mktemp -d "$RUNNER_TEMP/scanner.XXXXXXXX")
+          echo "PIP_TARGET=$target" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$target" >> "$GITHUB_ENV"
+      - uses: hashgraph-online/ai-plugin-scanner-action@13283b4a4ad4b645560639cf6648f3cf3014ca61 # v1.2.829; scanner 3.62.0
         with:
           plugin_dir: .
           min_score: 80
