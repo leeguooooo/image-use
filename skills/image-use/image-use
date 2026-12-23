@@ -67,13 +67,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-__version__ = "0.35.3"
+__version__ = "0.36.0"
 
 # What's-new, newest first — one terse line per release. The update reminder
 # surfaces these so a user learns WHAT changed, not just that a newer version
 # exists. Kept as flat, easy-to-regex comments near the top so the remote copy
 # can be parsed from the same 8KB prefix the reminder already reads — no extra
 # file to drift, no import needed. Format: `# WHATSNEW[<version>]: <summary>`.
+# WHATSNEW[0.36.0]: Default styles are now announced on stderr (skip with --no-style), and styles can be marked personal-only with style add --personal or style personal NAME, so they never apply by default (#81).
 # WHATSNEW[0.35.3]: Gemini: select Create image again (Upload & tools menu changed) and stop doctor failing when a relay is connected.
 # WHATSNEW[0.35.2]: Update setup-uv and the plugin scanner. Run trusted scans on the private build host.
 # WHATSNEW[0.35.1]: Pin setup-uv v7 for reproducible CI and release environments.
