@@ -5295,12 +5295,16 @@ def _apply_package(doc: dict, name: str, pkg: dict) -> list[str]:
             asset_dir.mkdir(parents=True, exist_ok=True)
             for fname in stored:
                 shutil.move(str(tmp / fname), asset_dir / fname)
-    doc["styles"][name] = {"kind": pkg["kind"],
-                           "snippet": pkg.get("snippet") or "",
-                           "refs": stored,
-                           "origin": {"platform": "drawstyle",
-                                      "slug": pkg["slug"],
-                                      "version": pkg["version"]}}
+    entry = {"kind": pkg["kind"],
+             "snippet": pkg.get("snippet") or "",
+             "refs": stored,
+             "origin": {"platform": "drawstyle",
+                        "slug": pkg["slug"],
+                        "version": pkg["version"]}}
+    # The personal-only mark is the user's own; `style update` must not drop it.
+    if (doc["styles"].get(name) or {}).get("personal"):
+        entry["personal"] = True
+    doc["styles"][name] = entry
     return stored
 
 
@@ -5578,7 +5582,8 @@ def _normalize_entry(value: Any) -> dict:
     A legacy bare string → {kind: "style", snippet: <str>, refs: []}. An object
     is sanitized: kind clamped to the allowed set, snippet to a str, refs to a
     list of strings. An optional `origin` (platform provenance from `style
-    pull`) is preserved when well-formed and dropped otherwise.
+    pull`) is preserved when well-formed and dropped otherwise. `personal` is
+    kept only when it is exactly true, so ordinary entries never carry the key.
     """
     if isinstance(value, str):
         return {"kind": "style", "snippet": value, "refs": []}
@@ -5592,6 +5597,8 @@ def _normalize_entry(value: Any) -> dict:
         refs = value.get("refs")
         refs = [r for r in refs if isinstance(r, str)] if isinstance(refs, list) else []
         out = {"kind": kind, "snippet": snippet, "refs": refs}
+        if value.get("personal") is True:
+            out["personal"] = True
         origin = value.get("origin")
         if (isinstance(origin, dict) and isinstance(origin.get("slug"), str)
                 and isinstance(origin.get("version"), int)
@@ -5690,6 +5697,18 @@ def _resolve_style_name(doc: dict, *, style_arg: str | None,
     return name
 
 
+def _default_style_names(doc: dict) -> list[str]:
+    """The saved default set, minus personal-only assets.
+
+    A personal-only asset must be named with `--style` every time (#81). The
+    style commands already keep one out of `default`; filtering here as well
+    covers a hand-edited or synced styles.json.
+    """
+    styles = doc.get("styles", {})
+    return [n for n in (doc.get("default") or [])
+            if not (isinstance(styles.get(n), dict) and styles[n].get("personal"))]
+
+
 def _resolve_active_styles(doc: dict, *, style_args: list[str] | None,
                            no_style: bool) -> list[str]:
     """The active asset set (ordered) for a run. Stacking-aware successor to
@@ -5697,14 +5716,15 @@ def _resolve_active_styles(doc: dict, *, style_args: list[str] | None,
 
     1. --no-style          → []  (disables all asset application)
     2. explicit --style …  → those names, in order
-    3. else                → the saved `default` list, in order
+    3. else                → the saved `default` list, in order, without
+                             personal-only assets
 
     Unknown names raise SystemExit (reusing `_die_unknown_style`).
     """
     if no_style:
         return []
     styles = doc.get("styles", {})
-    names = list(style_args) if style_args else list(doc.get("default") or [])
+    names = list(style_args) if style_args else _default_style_names(doc)
     for n in names:
         if n not in styles:
             _die_unknown_style(n, styles)
@@ -5892,6 +5912,15 @@ def _upload_command(argv: list[str]) -> int:
     return 0
 
 
+def _mark_personal(doc: dict, name: str) -> bool:
+    """Mark an asset personal-only and take it out of the default set. Returns
+    True if it was in that set. The caller saves ``doc``."""
+    doc["styles"][name]["personal"] = True
+    default = doc.get("default") or []
+    doc["default"] = [d for d in default if d != name]
+    return name in default
+
+
 def _style_command(argv: list[str]) -> int:
     """`image-use style <verb> ...` — manage style presets."""
     p = _Parser(
@@ -5911,6 +5940,13 @@ def _style_command(argv: list[str]) -> int:
                     help="character (reproduce as subject) or style (match aesthetic)")
     sp.add_argument("--from-last", action="store_true",
                     help="pin the most recently generated image as a reference")
+    sp.add_argument("--personal", action="store_true",
+                    help="personal use only: never applied as a default, only "
+                         "when named with --style")
+    sp = sub.add_parser("personal",
+                        help="mark an existing asset personal-only (never a default)")
+    sp.add_argument("name")
+    sp.add_argument("--off", action="store_true", help="remove the mark")
     sp = sub.add_parser("add-ref", help="append reference image(s) to an asset")
     sp.add_argument("name")
     sp.add_argument("img", nargs="*")
@@ -5978,6 +6014,11 @@ def _style_command(argv: list[str]) -> int:
         if a.name not in styles:
             _die_unknown_style(a.name, styles)
         entry = styles[a.name]
+        if entry.get("personal"):
+            raise SystemExit(
+                f"error: {a.name!r} is marked personal-only, so it can't be "
+                f"published. Remove the mark first: "
+                f"image-use style personal {a.name} --off")
         origin = entry.get("origin")
         if isinstance(origin, dict) and origin.get("slug"):
             slug = origin["slug"]
@@ -6116,7 +6157,7 @@ def _style_command(argv: list[str]) -> int:
         if not styles:
             _print_soft("(no styles)")
             return 0
-        default = doc.get("default") or []
+        default = _default_style_names(doc)
         for name in sorted(styles):
             entry = styles[name]
             preview = " ".join((entry.get("snippet") or "").split())
@@ -6124,6 +6165,8 @@ def _style_command(argv: list[str]) -> int:
                 preview = preview[:59] + "…"
             nrefs = len(entry.get("refs") or [])
             badge = f" 📎{nrefs}" if nrefs else ""
+            if entry.get("personal"):
+                badge += " (personal)"
             mark = "*" if name in default else " "
             _print_soft(f"{mark} {name} [{entry.get('kind', 'style')}]{badge}: {preview}")
         if default:
@@ -6137,6 +6180,8 @@ def _style_command(argv: list[str]) -> int:
             _die_unknown_style(a.name, styles)
         entry = styles[a.name]
         _print_soft(f"kind: {entry.get('kind', 'style')}")
+        if entry.get("personal"):
+            _print_soft("personal: yes (applied only when named with --style)")
         if entry.get("snippet"):
             _print_soft(f"snippet: {entry['snippet']}")
         refs = entry.get("refs") or []
@@ -6167,11 +6212,33 @@ def _style_command(argv: list[str]) -> int:
         stored: list[str] = []
         for src in srcs:
             stored.append(_copy_ref_into_asset(asset_dir, src, stored))
+        # Rebuilding an asset keeps an existing personal-only mark; only
+        # `style personal NAME --off` removes it.
+        personal = a.personal or bool((styles.get(a.name) or {}).get("personal"))
         styles[a.name] = {"kind": a.kind, "snippet": snippet, "refs": stored}
+        if personal:
+            _mark_personal(doc, a.name)
         _save_styles(doc)
         extra = f" ({len(stored)} ref{'s' if len(stored) != 1 else ''})" if stored else ""
+        if personal:
+            extra += " [personal-only]"
         print(f"{'updated' if existed else 'added'} {a.kind} asset {a.name!r}{extra}",
               file=sys.stderr)
+        return 0
+
+    if a.verb == "personal":
+        if a.name not in styles:
+            _die_unknown_style(a.name, styles)
+        if a.off:
+            styles[a.name].pop("personal", None)
+            _save_styles(doc)
+            print(f"{a.name!r} is no longer personal-only", file=sys.stderr)
+            return 0
+        was_default = _mark_personal(doc, a.name)
+        _save_styles(doc)
+        tail = " (removed from the active default)" if was_default else ""
+        print(f"{a.name!r} is now personal-only: applied only with "
+              f"--style {a.name}{tail}", file=sys.stderr)
         return 0
 
     if a.verb == "add-ref":
@@ -6233,6 +6300,11 @@ def _style_command(argv: list[str]) -> int:
         for name in a.name:
             if name not in styles:
                 _die_unknown_style(name, styles)
+            if styles[name].get("personal"):
+                raise SystemExit(
+                    f"error: {name!r} is marked personal-only, so it can't be a "
+                    f"default. Name it per run with --style {name}, or remove the "
+                    f"mark: image-use style personal {name} --off")
         doc["default"] = list(a.name)
         _save_styles(doc)
         print(f"active default set to {', '.join(a.name)}", file=sys.stderr)
@@ -7338,7 +7410,7 @@ def main() -> int:
     # upgraded to the gallery version (with its reference image). Already-good
     # local styles need no network call. `--no-style` short-circuits.
     if not args.no_style:
-        _wanted = list(args.style) if args.style else list(_styles_doc.get("default") or [])
+        _wanted = list(args.style) if args.style else _default_style_names(_styles_doc)
         if _wanted:
             _ensure_styles_local(_styles_doc, _wanted)
     # Resolve the active asset set (stacking-aware), fold each asset's snippet
@@ -7346,6 +7418,12 @@ def main() -> int:
     # character/style groups in deterministic order.
     _active = _resolve_active_styles(
         _styles_doc, style_args=args.style, no_style=args.no_style)
+    # A default applies without being named in the command, so always say so:
+    # otherwise its look (and pinned refs) can slip into published work (#81).
+    # Not progress chatter — it survives --quiet and --no-progress.
+    if _active and not args.style:
+        print(f"using default style: {', '.join(_active)} "
+              "(pass --no-style to skip it)", file=sys.stderr)
     # One-shot online styles (fetched, not persisted) stack on top of local ones.
     _online_snippets, _online_refs = _resolve_online_styles(args.style_online or [])
     _gen_prompt = args.prompt

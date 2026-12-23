@@ -8,7 +8,8 @@ image-use "a cat typing on a laptop" --style doodle   # auto-pulls "doodle" from
 
 - **`--style NAME` auto-pulls** a name you don't have yet from the gallery and **saves it** to your library (offline-usable afterwards). Prefer `--style-online NAME` for a one-off that doesn't persist.
 - `--style` is **repeatable** — stack a character and a style, e.g. `--style leo --style snoopy`.
-- `--no-style` skips all active styles for one run.
+- `--no-style` skips all active styles for one run. When a default style applies, stderr says so: `using default style: <names> (pass --no-style to skip it)`.
+- `style add NAME … --personal` (or `style personal NAME` for an existing one) marks a style personal-only: it never applies as a default, only when named with `--style`.
 - Browse or fetch explicitly with `style search <keyword>` / `style pull <slug>`; a name that isn't on the gallery fails fast pointing you at `style search`.
 - Define your own (text and/or pinned reference images) with `style add` — see the [Styles & assets](../../SKILL.md#styles--assets) section.
 

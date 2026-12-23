@@ -1743,6 +1743,105 @@ class ResolveActiveStyles(unittest.TestCase):
                                        no_style=False)
 
 
+class DefaultStyleNotice(unittest.TestCase):
+    """#81: a default style must never apply without saying so."""
+
+    def _run(self, *argv, personal=False):
+        """Run a generation up to the backend; return (stderr, final prompt)."""
+        seen = {}
+
+        def fake_backend(args, *a, **kw):
+            seen["prompt"] = args.gen_prompt
+            raise SystemExit("stop here")
+
+        with _tmp_xdg():
+            cig._style_command(["add", "neon", "neon glow"])
+            cig._style_command(["add", "ink", "black ink"])
+            cig._style_command(["use", "neon"])
+            if personal:
+                doc = cig._load_styles()
+                doc["styles"]["neon"]["personal"] = True  # hand-edited file
+                cig._save_styles(doc)
+            err = io.StringIO()
+            with unittest.mock.patch.object(
+                    cig.sys, "argv",
+                    ["image-use", "a cat", "--backend", "codex", *argv]), \
+                 unittest.mock.patch.object(cig, "run_codex", fake_backend), \
+                 redirect_stdout(io.StringIO()), redirect_stderr(err):
+                try:
+                    cig.main()
+                except SystemExit:
+                    pass
+        return err.getvalue(), seen["prompt"]
+
+    def test_default_is_announced_even_when_silenced(self):
+        for flags in ([], ["--quiet"], ["--quiet", "--no-progress"]):
+            with self.subTest(flags=flags):
+                err, prompt = self._run(*flags)
+                self.assertIn("using default style: neon (pass --no-style", err)
+                self.assertIn("neon glow", prompt)
+
+    def test_not_announced_with_no_style_or_explicit_style(self):
+        for flags, applied in ((["--no-style"], "a cat"),
+                               (["--style", "ink"], "a cat, black ink"),
+                               (["--style", "neon"], "a cat, neon glow")):
+            with self.subTest(flags=flags):
+                err, prompt = self._run(*flags)
+                self.assertNotIn("using default style", err)
+                self.assertEqual(prompt, applied)
+
+    def test_personal_default_is_skipped_but_can_be_named(self):
+        err, prompt = self._run(personal=True)
+        self.assertNotIn("using default style", err)
+        self.assertEqual(prompt, "a cat")
+        _, prompt = self._run("--style", "neon", personal=True)
+        self.assertEqual(prompt, "a cat, neon glow")
+
+
+class PersonalStyles(unittest.TestCase):
+    def _quiet(self, *argv):
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(cig._style_command(list(argv)), 0)
+        return out.getvalue()
+
+    def test_add_personal_persists_and_cannot_be_default_or_published(self):
+        with _tmp_xdg():
+            self._quiet("add", "hero", "x", "--personal")
+            self.assertIs(cig._load_styles()["styles"]["hero"]["personal"], True)
+            self.assertIn("(personal)", self._quiet("list"))
+            self.assertIn("personal: yes", self._quiet("show", "hero"))
+            for argv in (["use", "hero"],
+                         ["publish", "hero", "--category", "cute"]):
+                with self.assertRaisesRegex(SystemExit, "personal-only"):
+                    cig._style_command(argv)
+            self.assertEqual(cig._load_styles()["default"], [])
+
+    def test_marking_an_existing_default_removes_only_it(self):
+        with _tmp_xdg():
+            self._quiet("add", "hero", "x")
+            self._quiet("add", "ink", "y")
+            self._quiet("use", "hero", "ink")
+            self._quiet("personal", "hero")
+            self.assertEqual(cig._load_styles()["default"], ["ink"])
+            self._quiet("personal", "hero", "--off")
+            self.assertNotIn("personal", cig._load_styles()["styles"]["hero"])
+            self._quiet("use", "hero")
+
+    def test_mark_survives_rebuild_and_gallery_update(self):
+        with _tmp_xdg():
+            self._quiet("add", "hero", "x", "--personal")
+            self._quiet("add", "hero", "new text")
+            doc = cig._load_styles()
+            self.assertIs(doc["styles"]["hero"]["personal"], True)
+            cig._apply_package(doc, "hero", {
+                "kind": "style", "slug": "hero", "version": 2, "snippet": "z"})
+            self.assertIs(doc["styles"]["hero"]["personal"], True)
+
+    def test_ordinary_entries_do_not_carry_the_key(self):
+        self.assertNotIn("personal", cig._normalize_entry(
+            {"kind": "style", "snippet": "x", "personal": "no"}))
+
+
 class CollectRefsOrdering(unittest.TestCase):
     """Partition + ordering: character group first (assets then ad-hoc), then
     the style group."""

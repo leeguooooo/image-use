@@ -167,7 +167,7 @@ Useful flags:
 | `--action auto` \| `generate` \| `edit` | (codex only) Force generate-vs-edit instead of letting the model choose; useful for `--ref` edits. Also `IMAGE_USE_ACTION`. |
 | `--partial-images 1-3` | (codex only) Stream progressive previews into the progress timeline. Also `IMAGE_USE_PARTIAL_IMAGES`. |
 | `--style NAME` | Apply a saved asset (a style snippet and/or pinned reference images). **Repeatable** — stack a character + a style, e.g. `--style mascot --style watercolor`. See [Styles & assets](#styles--assets). Overrides any active default set for this run. |
-| `--no-style` | Skip all assets (text *and* pinned refs) for this run even if the user set an active default. |
+| `--no-style` | Skip all assets (text *and* pinned refs) for this run even if the user set an active default. Use it for published or commercial work unless the user asked for that style (see [Workflow](#workflow)). |
 | `--quiet` | Use in agent contexts so stdout is *only* the saved path. Progress still streams to stderr (use `--no-progress` to silence it). |
 | `--no-progress` | Fully silence the stderr progress timeline (errors still print). |
 | `--timeout SECONDS` | Total wall-clock budget (default 300). Large/detailed images can take 2–3 min — raise it if you see a `timed out` error. |
@@ -208,10 +208,11 @@ This is what lets a user **pin their own cartoon character or house style once a
 - `style list` — kind, a `📎N` badge for pinned refs, and `*` on the active default set.
 - `style show NAME` — kind + snippet + ref filenames + the asset's on-disk path.
 - `style add-ref NAME <img>` / `style rm-ref NAME <file>` — add/remove pinned images on an existing asset.
+- `style add NAME … --personal`, or `style personal NAME` on an existing asset — mark it **personal-only**: it is never applied as a default and can't be published, only used when named with `--style NAME`. `style personal NAME --off` removes the mark.
 - `style rm NAME` deletes the entry **and** its images; `style clear` empties the active set; `style reset` wipes the library back to empty.
 - `styles` (plural) is accepted as an alias for `style`.
 
-**Behavior:** `--ref` images passed at generation time are treated as the subject by default and stack on top of the active assets. Say what a reference *is* with `--ref-role subject|style|composition`, or the per-image shorthands `--style-ref IMG` (match the aesthetic, don't copy the content) and `--composition-ref IMG` (borrow framing/crop/camera angle only, render a different subject — use this to anonymise a portrait or to keep a layout while replacing the person). At most **4** reference images attach per run; if more resolve, the first 4 (character-first) are used and the dropped ones are logged to stderr (never silent). Resolution order: `--no-style` > `--style NAME…` > active default set > none. **There are no built-in styles** — the library starts empty and styles come from the gallery (see the next section). A `--style NAME` that isn't in your library yet is **auto-pulled** from the gallery and saved (so it's offline-usable next time); if the name isn't on the gallery either, it fails fast pointing you at `style search`.
+**Behavior:** `--ref` images passed at generation time are treated as the subject by default and stack on top of the active assets. Say what a reference *is* with `--ref-role subject|style|composition`, or the per-image shorthands `--style-ref IMG` (match the aesthetic, don't copy the content) and `--composition-ref IMG` (borrow framing/crop/camera angle only, render a different subject — use this to anonymise a portrait or to keep a layout while replacing the person). At most **4** reference images attach per run; if more resolve, the first 4 (character-first) are used and the dropped ones are logged to stderr (never silent). Resolution order: `--no-style` > `--style NAME…` > active default set > none. When the default set applies, stderr always prints `using default style: <names> (pass --no-style to skip it)`, even with `--quiet` or `--no-progress`. **There are no built-in styles** — the library starts empty and styles come from the gallery (see the next section). A `--style NAME` that isn't in your library yet is **auto-pulled** from the gallery and saved (so it's offline-usable next time); if the name isn't on the gallery either, it fails fast pointing you at `style search`.
 
 ### Platform styles (drawstyle)
 
@@ -260,9 +261,10 @@ Legacy `styles.json` files (text-only entries from older versions) keep working 
 1. **Clarify** the prompt enough to write 1–3 sentences: subject, style, composition, mood, constraints. Don't over-augment when the user's prompt is already specific.
 2. **Pick size and format** based on intended use (see table above).
 3. **Pick the output path** inside the workspace.
-4. **Run** `image-use "<prompt>" -o <path> --size <wxh> --quiet`.
-5. **Inspect the result** if you can (e.g. with a `view_image` tool or by reading the file). If clearly wrong, iterate with a single targeted prompt change — do not loop blindly (each call costs subscription quota).
-6. **Report the saved path** plus the final prompt used.
+4. **Check for a default style** with `image-use style list` (`*` marks the active default set). A default applies even when the command doesn't mention it, and its reference images may show a copyrighted character. If the image will be published or used commercially and the user didn't ask for that style, add `--no-style`.
+5. **Run** `image-use "<prompt>" -o <path> --size <wxh> --quiet`. If stderr says `using default style: …` and you didn't intend it, rerun with `--no-style`.
+6. **Inspect the result** if you can (e.g. with a `view_image` tool or by reading the file). If clearly wrong, iterate with a single targeted prompt change — do not loop blindly (each call costs subscription quota).
+7. **Report the saved path** plus the final prompt used.
 
 ## Illustrating documents
 
