@@ -1,27 +1,18 @@
-# image-use
+<h1 align="center">image-use</h1>
+
+<p align="center"><strong>在命令行用 ChatGPT、Codex 或 Gemini 生成图片。</strong></p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="#安装">安装</a> · <a href="#用法">用法</a> · <a href="#社区风格">社区风格</a> · <a href="#升级">升级</a>
+</p>
 
 [![CI](https://github.com/leeguooooo/image-use/actions/workflows/ci.yml/badge.svg)](https://github.com/leeguooooo/image-use/actions/workflows/ci.yml)
 
-[English](./README.md) | **中文**
+命令行工具只用 Python 3.10+ 标准库，无需设置 `OPENAI_API_KEY`。默认通过已登录的 Chrome 使用 ChatGPT，也可以选择 Codex 或 Gemini。实际可用额度取决于账号。
 
-**用你已有的订阅生图 —— 不需要 `OPENAI_API_KEY`。**
-
-一个零依赖的单文件 Python 命令行工具(也是 AI-agent skill),纯 stdlib。默认走你的 ChatGPT 订阅,不可用时退到 Codex,有 Gemini 订阅也可以改用 Gemini。**免费 ChatGPT 账号也能用**——默认后端就是驱动普通的 ChatGPT 网页对话,免费档也能生图。
-
-> **原名 `chatgpt-imagegen`。** 后端不止 ChatGPT 之后改了名。`chatgpt-imagegen` 命令仍可用(兼容别名),所有 `CHATGPT_IMAGEGEN_*` 环境变量照常生效(同时设了新名 `IMAGE_USE_*` 时以新名为准)。已保存的风格不受影响。
-
-```bash
-image-use "一只坐在窗台的水彩橘猫" -o cat.png
-# -> saved: cat.png  (812,344 bytes)  size=1024x1024  quality=medium
-```
-
-<img width="1494" height="870" alt="image" src="https://github.com/user-attachments/assets/b48b0563-58a3-41ff-a207-f01eafbf2ccb" />
-
----
+<img width="1494" height="870" alt="image-use 示例" src="https://github.com/user-attachments/assets/b48b0563-58a3-41ff-a207-f01eafbf2ccb" />
 
 ## 安装
-
-需要 Python 3.10+ 和一个 ChatGPT 订阅(免费档也行)。
 
 **给 AI agent 用(推荐)**——把 skill 装进 Claude Code、Codex、Cursor 等:
 
@@ -29,13 +20,22 @@ image-use "一只坐在窗台的水彩橘猫" -o cat.png
 npx skills add leeguooooo/image-use -g
 ```
 
-然后直接说:*"画一张 …"*。
+安装后可以直接说「给这个 README 画一张横幅，保存为 `banner.png`」。
 
 **独立命令行**——不用 `pip`、不用虚拟环境、不用 sudo。把仓库克隆到 `~/.agents/use-family/image-use`，把 `image-use` 链接到 `~/.local/bin`，并给 Claude Code / Codex 链接 skill;重新运行即可更新:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/image-use/main/install.sh | sh
 ```
+
+用 `image-use doctor` 检查环境，再生成第一张图。
+
+```bash
+image-use "一只坐在窗台的水彩橘猫" -o cat.png
+# -> saved: cat.png  (812,344 bytes)  size=1024x1024  quality=medium
+```
+
+> **原名 `chatgpt-imagegen`。** 后端不止 ChatGPT 之后改了名。`chatgpt-imagegen` 命令仍可用(兼容别名),所有 `CHATGPT_IMAGEGEN_*` 环境变量照常生效(同时设了新名 `IMAGE_USE_*` 时以新名为准)。已保存的风格不受影响。
 
 或者手动:
 

@@ -1,27 +1,18 @@
-# image-use
+<h1 align="center">image-use</h1>
+
+<p align="center"><strong>Generate images from your terminal with ChatGPT, Codex or Gemini.</strong></p>
+
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#community-styles">Community styles</a> · <a href="#upgrade">Upgrade</a>
+</p>
 
 [![CI](https://github.com/leeguooooo/image-use/actions/workflows/ci.yml/badge.svg)](https://github.com/leeguooooo/image-use/actions/workflows/ci.yml)
 
-**English** | [中文](./README.zh-CN.md)
+The CLI runs on Python 3.10+ with the standard library. The default backend opens ChatGPT in your signed-in Chrome profile. You can also use Codex or Gemini. No `OPENAI_API_KEY` is required. Availability and limits depend on the account.
 
-**Generate images with the subscriptions you already have — no `OPENAI_API_KEY`.**
-
-A tiny zero-dependency Python CLI (and AI-agent skill): one file, stdlib only. It uses your ChatGPT subscription by default, falls back to Codex, and can use a Gemini subscription instead. Works on a **free ChatGPT account** too — the default backend just drives the normal ChatGPT web chat, where even free-tier users get image generation.
-
-> **Formerly `chatgpt-imagegen`.** It was renamed once it grew non-ChatGPT backends. The `chatgpt-imagegen` command still works as an alias, and every `CHATGPT_IMAGEGEN_*` environment variable is still honoured (the new `IMAGE_USE_*` name wins if both are set). Your saved styles are untouched.
-
-```bash
-image-use "a watercolor cat sitting on a windowsill" -o cat.png
-# -> saved: cat.png  (812,344 bytes)  size=1024x1024  quality=medium
-```
-
-<img width="1494" height="870" alt="image" src="https://github.com/user-attachments/assets/b48b0563-58a3-41ff-a207-f01eafbf2ccb" />
-
----
+<img width="1494" height="870" alt="image-use example" src="https://github.com/user-attachments/assets/b48b0563-58a3-41ff-a207-f01eafbf2ccb" />
 
 ## Install
-
-Needs Python 3.10+ and a ChatGPT subscription (free tier works).
 
 **For AI agents (recommended)** — drops the skill into Claude Code, Codex, Cursor, etc.:
 
@@ -29,13 +20,22 @@ Needs Python 3.10+ and a ChatGPT subscription (free tier works).
 npx skills add leeguooooo/image-use -g
 ```
 
-Then just ask: *"画一张 …"* / *"generate a hero banner for the README"*.
+Ask your agent to “Generate a banner for this README and save it as `banner.png`.”
 
 **Standalone CLI** — no `pip`, no virtualenv, no sudo. Keeps a git checkout under `~/.agents/use-family/image-use`, links `image-use` into `~/.local/bin` and the skill for Claude Code / Codex; re-run to update:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/image-use/main/install.sh | sh
 ```
+
+Check your setup with `image-use doctor`, then generate your first image.
+
+```bash
+image-use "a watercolor cat sitting on a windowsill" -o cat.png
+# -> saved: cat.png  (812,344 bytes)  size=1024x1024  quality=medium
+```
+
+> **Formerly `chatgpt-imagegen`.** It was renamed once it grew non-ChatGPT backends. The `chatgpt-imagegen` command still works as an alias, and every `CHATGPT_IMAGEGEN_*` environment variable is still honoured (the new `IMAGE_USE_*` name wins if both are set). Your saved styles are untouched.
 
 Or by hand:
 
