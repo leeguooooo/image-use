@@ -57,7 +57,7 @@ image-use upgrade --check    # 只查不改:image-use 0.29.2 -> 0.30.0
 image-use upgrade --json     # 同上,输出 JSON
 ```
 
-`upgrade`(别名 `update`)按这份安装的来路装最新的 GitHub Release——`npx skills add` 装的走 `skills update`,git clone 的走 `git pull --ff-only`,单独拷贝的脚本直接换成新版——然后刷新它找到的其他 skill 副本(Claude Code 插件,以及 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills` 下的 clone 和拷贝)。其他命令每天最多检查一次新版,有新版就往 stderr 打一行提示。设 `IMAGE_USE_NO_UPDATE_CHECK=1` 或全家通用的 `USE_NO_UPDATE_CHECK=1` 可关闭检查,设了 `CI` 时也不检查。不运行 `upgrade` 就不会安装任何东西。
+`upgrade`(别名 `update`)按这份安装的来路装最新的 GitHub Release——`npx skills add` 装的走 `skills update`,git clone 的走 `git pull --ff-only`,单独拷贝的脚本直接换成新版——然后刷新它找到的其他 skill 副本(Claude Code 插件,以及 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills` 下的 clone 和拷贝)。其他命令每天最多检查一次新版,有新版就往 stderr 打一行提示。设 `IMAGE_USE_NO_UPDATE_CHECK=1` 或全家通用的 `USE_NO_UPDATE_CHECK=1` / `USE_NO_AUTOUPDATE=1` 可关闭检查,设了 `CI` 时也不检查。不运行 `upgrade` 就不会安装任何东西。
 
 **还停在 0.23.1 或更早?** 那时的自升级只找全局 `skills`,找不到就放弃,所以它没法把这个修复本身装进来。先手动破一次局(改名前的安装在 skills 里登记的名字是 `chatgpt-imagegen`):
 

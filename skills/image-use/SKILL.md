@@ -334,7 +334,7 @@ If the skill came from somewhere `upgrade` can't refresh:
 - Claude Code plugin: `claude plugin update image-use@leeguooooo-plugins`
 - Whole family: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/plugins/main/upgrade-use-family.sh | sh`
 
-The notice is one stderr line, checked at most once a day; `IMAGE_USE_NO_UPDATE_CHECK=1` (or the old `CHATGPT_IMAGEGEN_NO_UPDATE_CHECK`, or the family-wide `USE_NO_UPDATE_CHECK`) turns it off.
+The notice is one stderr line, checked at most once a day; `IMAGE_USE_NO_UPDATE_CHECK=1` (or the old `CHATGPT_IMAGEGEN_NO_UPDATE_CHECK`, or the family-wide `USE_NO_UPDATE_CHECK` / `USE_NO_AUTOUPDATE`) turns it off.
 
 ## Internals (for maintainers / debugging)
 

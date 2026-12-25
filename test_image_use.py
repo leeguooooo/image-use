@@ -108,7 +108,7 @@ class VersionTuple(unittest.TestCase):
                         cig._version_tuple(cig.AB_MIN_VERSION))
 
 
-_NO_CHECK_ENV = ("CI", "USE_NO_UPDATE_CHECK", "IMAGE_USE_NO_UPDATE_CHECK",
+_NO_CHECK_ENV = ("CI", "USE_NO_UPDATE_CHECK", "USE_NO_AUTOUPDATE", "IMAGE_USE_NO_UPDATE_CHECK",
                  "CHATGPT_IMAGEGEN_NO_UPDATE_CHECK")
 
 
@@ -259,7 +259,7 @@ class UpdateCheck(unittest.TestCase):
         self.assertTrue(msgs and "9.9.9" in msgs[0])
 
     def test_opt_out_env_vars(self):
-        for var in ("CI", "USE_NO_UPDATE_CHECK", "IMAGE_USE_NO_UPDATE_CHECK",
+        for var in ("CI", "USE_NO_UPDATE_CHECK", "USE_NO_AUTOUPDATE", "IMAGE_USE_NO_UPDATE_CHECK",
                     "CHATGPT_IMAGEGEN_NO_UPDATE_CHECK"):
             with self.subTest(var=var), _update_env(**{var: "1"}) as cache_home:
                 calls, msgs = [], []

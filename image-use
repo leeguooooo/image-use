@@ -171,7 +171,7 @@ VERSION_PATH = Path.home() / ".codex" / "version.json"
 # once a day (2 s timeout, cached) and prints one stderr line when it is newer;
 # nothing is installed until the user runs `image-use upgrade`. Silenced by CI,
 # IMAGE_USE_NO_UPDATE_CHECK (legacy CHATGPT_IMAGEGEN_NO_UPDATE_CHECK) or the
-# family-wide USE_NO_UPDATE_CHECK.
+# family-wide USE_NO_UPDATE_CHECK / USE_NO_AUTOUPDATE.
 UPDATE_REPO = "leeguooooo/image-use"
 UPDATE_RELEASES_URL = f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest"
 # The CLI file at a given git ref (a release tag), for `upgrade` and WHATSNEW.
@@ -5401,10 +5401,11 @@ def _update_cache_path() -> Path:
 
 def _update_check_disabled() -> bool:
     """True when CI, IMAGE_USE_NO_UPDATE_CHECK (or its legacy
-    CHATGPT_IMAGEGEN_ spelling) or USE_NO_UPDATE_CHECK is set."""
+    CHATGPT_IMAGEGEN_ spelling), USE_NO_UPDATE_CHECK or USE_NO_AUTOUPDATE is set."""
     return bool(os.environ.get("CI")
                 or _env("IMAGE_USE_NO_UPDATE_CHECK")
-                or os.environ.get("USE_NO_UPDATE_CHECK"))
+                or os.environ.get("USE_NO_UPDATE_CHECK")
+                or os.environ.get("USE_NO_AUTOUPDATE"))
 
 
 def _should_check_for_update(argv: list[str]) -> bool:
