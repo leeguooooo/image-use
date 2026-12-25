@@ -3457,6 +3457,118 @@ class GeminiUploadMenuSelectors(unittest.TestCase):
         self.assertIn("aria-checked", evals[0])
 
 
+class GeminiComposerHydration(unittest.TestCase):
+    """Gemini's SSR skeleton textarea is replaced by Quill after hydration."""
+
+    def _submit(self, wait_result, clicks, evals, emitted,
+                click_errors=()):
+        errors = list(click_errors)
+
+        def fake_ab(ab, *args, **kw):
+            if args[0] == "click":
+                clicks.append(args[1])
+                if errors:
+                    err = errors.pop(0)
+                    if err is not None:
+                        raise err
+            return ""
+
+        def fake_eval(ab, js, **kw):
+            evals.append(js)
+            return True
+
+        if isinstance(wait_result, (list, BaseException)):
+            wait_kw = {"side_effect": wait_result}
+        else:
+            wait_kw = {"return_value": wait_result}
+        with unittest.mock.patch.object(
+                cig, "_gemini_wait_composer", **wait_kw) as wait, \
+             unittest.mock.patch.object(cig, "_ab", fake_ab), \
+             unittest.mock.patch.object(cig, "_ab_eval", fake_eval), \
+             unittest.mock.patch.object(cig.time, "sleep"):
+            cig._gemini_submit(
+                "chrome-use", "s", "textarea.gds-body-l", "prompt",
+                lambda: 60.0, emitted.append)
+        return wait
+
+    def test_stale_textarea_re_resolved_to_hydrated_editor_before_click(self):
+        clicks, evals, emitted = [], [], []
+        wait = self._submit(
+            "rich-textarea .ql-editor", clicks, evals, emitted)
+
+        self.assertEqual(clicks, ["rich-textarea .ql-editor"])
+        self.assertEqual(wait.call_args.kwargs["tries"], 2)
+        self.assertIn("rich-textarea .ql-editor", evals[-1])
+        self.assertNotIn("textarea.gds-body-l", evals[-1])
+        self.assertIn("submitted", emitted)
+
+    def test_transient_click_gateway_error_retries_once_after_re_resolve(self):
+        clicks, evals, emitted = [], [], []
+        wait = self._submit(
+            ["textarea.gds-body-l", "rich-textarea .ql-editor"],
+            clicks, evals, emitted,
+            click_errors=[
+                cig.GatewayError(
+                    "chrome-use click failed: Element not found in the page DOM"),
+                None,
+            ])
+
+        self.assertEqual(
+            clicks, ["textarea.gds-body-l", "rich-textarea .ql-editor"])
+        self.assertEqual(
+            [c.kwargs["tries"] for c in wait.call_args_list], [2, 4])
+        self.assertIn("rich-textarea .ql-editor", evals[-1])
+        self.assertIn("submitted", emitted)
+
+    def test_persistent_textarea_composer_still_works(self):
+        clicks, evals, emitted = [], [], []
+        wait = self._submit("textarea.gds-body-l", clicks, evals, emitted)
+
+        self.assertEqual(clicks, ["textarea.gds-body-l"])
+        self.assertEqual(wait.call_count, 1)
+        self.assertIn("textarea.gds-body-l", evals[-1])
+        self.assertIn("submitted", emitted)
+
+    def test_repeated_click_failure_propagates_gateway_error(self):
+        clicks, evals, emitted = [], [], []
+        with self.assertRaisesRegex(cig.GatewayError, "Element not found"):
+            self._submit(
+                "textarea.gds-body-l", clicks, evals, emitted,
+                click_errors=[
+                    cig.GatewayError("Element not found in the page DOM"),
+                    cig.GatewayError("Element not found in the page DOM"),
+                ])
+
+        self.assertEqual(
+            clicks, ["textarea.gds-body-l", "textarea.gds-body-l"])
+        self.assertEqual(evals, [])
+
+    def test_rate_limited_re_resolve_propagates(self):
+        clicks, evals, emitted = [], [], []
+        with self.assertRaises(cig.WebRateLimited):
+            self._submit(
+                cig.WebRateLimited("too many requests"),
+                clicks, evals, emitted)
+        self.assertEqual(clicks, [])
+
+    def test_unavailable_re_resolve_falls_back_to_passed_composer(self):
+        clicks, evals, emitted = [], [], []
+        self._submit(
+            cig.WebUnavailable("composer never appeared"),
+            clicks, evals, emitted)
+        self.assertEqual(clicks, ["textarea.gds-body-l"])
+        self.assertIn("submitted", emitted)
+
+    def test_composer_js_requires_visible_nonzero_box(self):
+        js = cig._JS_GEMINI_COMPOSER
+        self.assertIn("[...document.querySelectorAll(s)]", js)
+        self.assertIn("getBoundingClientRect()", js)
+        self.assertIn("r.width > 0 && r.height > 0", js)
+        self.assertIn("getComputedStyle(el)", js)
+        self.assertIn('display !== "none"', js)
+        self.assertIn('visibility !== "hidden"', js)
+
+
 class GeminiImageSrcMatching(unittest.TestCase):
     """The result regex has to reject Google's own avatars.
 

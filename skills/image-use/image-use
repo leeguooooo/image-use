@@ -3214,7 +3214,20 @@ _JS_GEMINI_COMPOSER = r"""(() => {
   const sels = %s;
   let found = null;
   for (const s of sels) {
-    try { if (document.querySelector(s)) { found = s; break; } } catch (e) {}
+    try {
+      // The SSR skeleton (textarea.gds-body-l) can briefly shadow the hydrated
+      // Quill editor. Only a laid-out, visible element counts as the composer.
+      for (const el of [...document.querySelectorAll(s)]) {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        if (r.width > 0 && r.height > 0 &&
+            cs.display !== "none" && cs.visibility !== "hidden") {
+          found = s;
+          break;
+        }
+      }
+      if (found) break;
+    } catch (e) {}
   }
   const t = document.body ? (document.body.innerText || '') : '';
   return JSON.stringify({
@@ -3501,11 +3514,31 @@ def _gemini_submit(ab, session, composer, text, remaining, emit) -> None:
     submits reliably (verified over 8 runs); the localised send button is only a
     fallback, since aria-label="Send" does not exist on a non-English UI.
     """
-    _ab(ab, "click", composer, session=session, timeout=min(20.0, remaining()))
+    # The SSR skeleton textarea is replaced when Angular/Quill hydrates, so a
+    # selector that matched at page load can be dead by the time we click.
+    def _live_composer(fallback: str, tries: int) -> str:
+        try:
+            return _gemini_wait_composer(ab, session, remaining, tries=tries)
+        except WebRateLimited:
+            raise
+        except (WebUnavailable, GatewayError):
+            return fallback
+
+    active_composer = _live_composer(composer, 2)
+    try:
+        _ab(ab, "click", active_composer, session=session,
+            timeout=min(20.0, remaining()))
+    except GatewayError:
+        # Hydration may land between resolution and click; poll for the live
+        # editor, then retry the click once.
+        time.sleep(0.5)
+        active_composer = _live_composer(active_composer, 4)
+        _ab(ab, "click", active_composer, session=session,
+            timeout=min(20.0, remaining()))
     _ab(ab, "keyboard", "type", text, session=session, timeout=min(60.0, remaining()))
     empty_js = ("(() => { const e = document.querySelector(%s);"
                 " return JSON.stringify(!e || ((e.value !== undefined ? e.value : e.innerText) || '').trim().length===0); })()"
-                % json.dumps(composer))
+                % json.dumps(active_composer))
 
     def _cleared() -> bool:
         try:
