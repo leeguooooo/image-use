@@ -128,8 +128,22 @@ jobs:
         run: |
           python scripts/release-notes.py "$VERSION" "$TARGET_SHA" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
+          archive="$RUNNER_TEMP/image-use-universal.tar.gz"
+          git archive --format=tar.gz --prefix=image-use/ "$TARGET_SHA" \
+            image-use chatgpt-imagegen install.sh skills/image-use LICENSE README.md README.zh-CN.md > "$archive"
+          (
+            cd "$RUNNER_TEMP"
+            shasum -a 256 image-use-universal.tar.gz > image-use-universal.tar.gz.sha256
+            cp image-use-universal.tar.gz.sha256 SHA256SUMS
+            shasum -a 256 -c SHA256SUMS
+            smoke=$(mktemp -d)
+            tar -xzf "$archive" -C "$smoke"
+            cmp "$smoke/image-use/image-use" "$smoke/image-use/skills/image-use/image-use"
+            USE_NO_AUTOUPDATE=1 python3 "$smoke/image-use/image-use" --version
+          )
           gh release create "v${VERSION}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$TARGET_SHA" \
             --title "v${VERSION}" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "$archive" "$archive.sha256" "$RUNNER_TEMP/SHA256SUMS"
