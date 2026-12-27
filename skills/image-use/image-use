@@ -6893,9 +6893,10 @@ def _cli_install_route() -> tuple[str, Path]:
         return "codex-plugin", folder
     if _is_plugin_path(here):
         return "claude-plugin", folder
-    root = folder.parent.parent if folder.parts[-2:] == ("skills", "image-use") else folder
-    if (root / ".image-use-archive").is_file():
-        return "archive", root
+    if (folder / ".image-use-archive").is_file():
+        return "archive", folder
+    if folder.parts[-2:] == ("skills", "image-use") and (folder.parent.parent / ".image-use-archive").is_file():
+        return "archive", folder.parent.parent
     # Only a clone of THIS repo: a script sitting at the root of some other
     # repo (a dotfiles-managed ~/bin, say) must never get that repo pulled.
     if _git_checkout_root(folder) is not None and _git_is_this_repo(folder):
@@ -7046,9 +7047,7 @@ def _upgrade_command(argv: list[str]) -> int:
         return 0
 
     route, where = _cli_install_route()
-    if route == "archive":
-        if not available:
-            return 0
+    if route == "archive" and available:
         print("This portable installation is pinned. Verify the new image-use-universal.tar.gz "
               "against SHA256SUMS, extract to a fresh directory and run its install.sh "
               "to update both the CLI and Skill together.", file=sys.stderr)
@@ -7062,6 +7061,8 @@ def _upgrade_command(argv: list[str]) -> int:
         rc = _install_cli(route, where, latest)
     refresh_failed = 0
     for skill in skills:
+        if route == "archive" and Path(skill["path"]).resolve().is_relative_to(where):
+            continue
         # Only a route that actually ran in step 1 can have refreshed a skill.
         refresh_failed |= _refresh_skill(skill, route if available else "", where)
     if rc == 0 and available:
