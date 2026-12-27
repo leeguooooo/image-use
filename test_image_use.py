@@ -4568,6 +4568,37 @@ class NestedSkillUpgradeRoutes(unittest.TestCase):
                 self.assertIsNone(cig._git_checkout_root(skill))
                 self.assertEqual(cig._cli_install_route(), ("skills", skill.resolve()))
 
+    def test_portable_install_never_updates_only_one_copy(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "skills/image-use"
+            root.mkdir(parents=True)
+            (root / ".image-use-archive").write_text("pinned")
+            for folder in [root, root / "skills/image-use"]:
+                folder.mkdir(parents=True, exist_ok=True)
+                with unittest.mock.patch.object(cig, "__file__", str(folder / "image-use")), \
+                     unittest.mock.patch.object(cig, "_fetch_latest_release", return_value="9.9.9"), \
+                     unittest.mock.patch.object(cig, "_write_update_cache"), \
+                     unittest.mock.patch.object(cig, "_find_skill_installs", return_value=[]), \
+                     unittest.mock.patch.object(cig, "_install_cli") as install, \
+                     redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(cig._upgrade_command([]), 1)
+                    self.assertIn("install.sh", err.getvalue())
+                    install.assert_not_called()
+
+    def test_current_archive_refreshes_only_independent_skills(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            other = {"path": str(root.parent / "another-skill")}
+            bundled = {"path": str(root / "skills/image-use")}
+            with unittest.mock.patch.object(cig, "_cli_install_route", return_value=("archive", root)), \
+                 unittest.mock.patch.object(cig, "_fetch_latest_release", return_value=cig.__version__), \
+                 unittest.mock.patch.object(cig, "_write_update_cache"), \
+                 unittest.mock.patch.object(cig, "_find_skill_installs", return_value=[bundled, other]), \
+                 unittest.mock.patch.object(cig, "_refresh_skill", return_value=0) as refresh, \
+                 redirect_stdout(io.StringIO()):
+                self.assertEqual(cig._upgrade_command([]), 0)
+                refresh.assert_called_once_with(other, "", root)
+
     def test_codex_cache_upgrade_stops_before_any_install_or_skill_refresh(self):
         with tempfile.TemporaryDirectory() as td:
             script = Path(td) / ".codex/plugins/cache/owned/image-use/1/skills/image-use/image-use"
