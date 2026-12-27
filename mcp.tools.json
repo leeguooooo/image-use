@@ -1,0 +1,18 @@
+{
+  "server": "image-use",
+  "bin": "image-use",
+  "json_flag": "",
+  "tools": [
+    {
+      "name": "image_status",
+      "argv": [
+        "--version"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}
