@@ -124,14 +124,15 @@ Call the script by its absolute path next to this `SKILL.md` — that's the most
 
 ```bash
 CLI="<skill-dir>/image-use"   # same directory as this SKILL.md
-if [ ! -x "$CLI" ]; then
+[ -f "$CLI" ] && chmod +x "$CLI"   # there, only not executable: nothing to download
+if [ ! -x "$CLI" ]; then   # only after the user agreed
   curl -fsSL https://raw.githubusercontent.com/leeguooooo/image-use/main/image-use -o "$CLI" \
     && chmod +x "$CLI"
 fi
 "$CLI" --version   # confirm it runs (needs python3 ≥ 3.10 on PATH)
 ```
 
-If they say no, or nobody is there to answer, do not download anything: say that the script is missing and how to install it (see README). If the `curl` fails (offline/proxy), fall back to `git clone https://github.com/leeguooooo/image-use` and run `image-use/image-use`, or tell the user to install it standalone (see README). Only `python3` is required to run it.
+If they say no, or nobody is there to answer, do not download anything: say that the script is missing and how to install it (see README). If the `curl` fails (offline/proxy), tell the user, and offer to clone `https://github.com/leeguooooo/image-use` instead (a whole folder, so ask again) or to install it standalone (see README). Only `python3` is required to run it.
 
 If the user has separately put `image-use` on `$PATH` (Option B in the README), you can also just run `image-use "<prompt>"` directly and skip the self-heal.
 
