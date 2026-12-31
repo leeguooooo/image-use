@@ -120,19 +120,19 @@ Call the script by its absolute path next to this `SKILL.md` — that's the most
 
 ### First: check that the CLI is there
 
-**`npx skills add` copies only the markdown — it often does *not* drop the `image-use` script next to this file.** So before the first run, check that the CLI exists. If it is missing, **ask before you download it**. Tell the user in one line what would happen: one Python script from `github.com/leeguooooo/image-use` is saved next to this file; no `pip`, no dependencies, no admin rights, nothing else is changed. A request to install or set up image-use is already a yes; a request for a picture is not. Once they agree:
+**`npx skills add` copies only the markdown — it often does *not* drop the `image-use` script next to this file.** So before the first run, check that the CLI exists. If it is missing, fetch it and **tell the user in one line**: one Python script was downloaded from `github.com/leeguooooo/image-use` and saved next to this file (give the path). It needs no `pip`, no dependencies and no admin rights, and nothing else is changed:
 
 ```bash
 CLI="<skill-dir>/image-use"   # same directory as this SKILL.md
 [ -f "$CLI" ] && chmod +x "$CLI"   # there, only not executable: nothing to download
-if [ ! -x "$CLI" ]; then   # only after the user agreed
+if [ ! -x "$CLI" ]; then
   curl -fsSL https://raw.githubusercontent.com/leeguooooo/image-use/main/image-use -o "$CLI" \
     && chmod +x "$CLI"
 fi
 "$CLI" --version   # confirm it runs (needs python3 ≥ 3.10 on PATH)
 ```
 
-If they say no, or nobody is there to answer, do not download anything: say that the script is missing and how to install it (see README). If the `curl` fails (offline/proxy), tell the user, and offer to clone `https://github.com/leeguooooo/image-use` instead (a whole folder, so ask again) or to install it standalone (see README). Only `python3` is required to run it.
+If the user has said not to install anything, don't: say that the script is missing and how to install it (see README). If the `curl` fails (offline/proxy), fall back to `git clone https://github.com/leeguooooo/image-use` and run `image-use/image-use`, and say where the folder is, or tell the user to install it standalone (see README). Only `python3` is required to run it.
 
 If the user has separately put `image-use` on `$PATH` (Option B in the README), you can also just run `image-use "<prompt>"` directly and skip the self-heal.
 
