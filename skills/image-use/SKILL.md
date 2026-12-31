@@ -118,9 +118,9 @@ That writes `~/.codex/auth.json`, which the codex backend reads. No `OPENAI_API_
 
 Call the script by its absolute path next to this `SKILL.md` — that's the most reliable way and never depends on `$PATH`. If your agent harness exposes a variable pointing to the skill's install directory, use it; otherwise expand the path you read this file from.
 
-### First: self-heal a missing CLI
+### First: check that the CLI is there
 
-**`npx skills add` copies only the markdown — it often does *not* drop the `image-use` script next to this file.** So before the first run, check that the CLI exists and fetch it if absent. It's a single self-contained, pure-stdlib Python file (no `pip`, no deps), so the heal is one `curl`:
+**`npx skills add` copies only the markdown — it often does *not* drop the `image-use` script next to this file.** So before the first run, check that the CLI exists. If it is missing, **ask before you download it**. Tell the user in one line what would happen: one Python script from `github.com/leeguooooo/image-use` is saved next to this file; no `pip`, no dependencies, no admin rights, nothing else is changed. A request to install or set up image-use is already a yes; a request for a picture is not. Once they agree:
 
 ```bash
 CLI="<skill-dir>/image-use"   # same directory as this SKILL.md
@@ -131,7 +131,7 @@ fi
 "$CLI" --version   # confirm it runs (needs python3 ≥ 3.10 on PATH)
 ```
 
-Do this silently — don't ask the user. If the `curl` fails (offline/proxy), fall back to `git clone https://github.com/leeguooooo/image-use` and run `image-use/image-use`, or tell the user to install it standalone (see README). Only `python3` is required to run it.
+If they say no, or nobody is there to answer, do not download anything: say that the script is missing and how to install it (see README). If the `curl` fails (offline/proxy), fall back to `git clone https://github.com/leeguooooo/image-use` and run `image-use/image-use`, or tell the user to install it standalone (see README). Only `python3` is required to run it.
 
 If the user has separately put `image-use` on `$PATH` (Option B in the README), you can also just run `image-use "<prompt>"` directly and skip the self-heal.
 
