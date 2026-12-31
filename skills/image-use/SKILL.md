@@ -118,12 +118,13 @@ That writes `~/.codex/auth.json`, which the codex backend reads. No `OPENAI_API_
 
 Call the script by its absolute path next to this `SKILL.md` — that's the most reliable way and never depends on `$PATH`. If your agent harness exposes a variable pointing to the skill's install directory, use it; otherwise expand the path you read this file from.
 
-### First: self-heal a missing CLI
+### First: check that the CLI is there
 
-**`npx skills add` copies only the markdown — it often does *not* drop the `image-use` script next to this file.** So before the first run, check that the CLI exists and fetch it if absent. It's a single self-contained, pure-stdlib Python file (no `pip`, no deps), so the heal is one `curl`:
+**`npx skills add` copies only the markdown — it often does *not* drop the `image-use` script next to this file.** So before the first run, check that the CLI exists. If it is missing, fetch it and **tell the user in one line**: one Python script was downloaded from `github.com/leeguooooo/image-use` and saved next to this file (give the path). It needs no `pip`, no dependencies and no admin rights, and nothing else is changed:
 
 ```bash
 CLI="<skill-dir>/image-use"   # same directory as this SKILL.md
+[ -f "$CLI" ] && chmod +x "$CLI"   # there, only not executable: nothing to download
 if [ ! -x "$CLI" ]; then
   curl -fsSL https://raw.githubusercontent.com/leeguooooo/image-use/main/image-use -o "$CLI" \
     && chmod +x "$CLI"
@@ -131,7 +132,7 @@ fi
 "$CLI" --version   # confirm it runs (needs python3 ≥ 3.10 on PATH)
 ```
 
-Do this silently — don't ask the user. If the `curl` fails (offline/proxy), fall back to `git clone https://github.com/leeguooooo/image-use` and run `image-use/image-use`, or tell the user to install it standalone (see README). Only `python3` is required to run it.
+If the user has said not to install anything, don't: say that the script is missing and how to install it (see README). If the `curl` fails (offline/proxy), fall back to `git clone https://github.com/leeguooooo/image-use` and run `image-use/image-use`, and say where the folder is, or tell the user to install it standalone (see README). Only `python3` is required to run it.
 
 If the user has separately put `image-use` on `$PATH` (Option B in the README), you can also just run `image-use "<prompt>"` directly and skip the self-heal.
 
